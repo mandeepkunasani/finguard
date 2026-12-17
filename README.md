@@ -6,6 +6,16 @@ FinGuard ingests transaction events, scores them with configurable rules plus ma
 >
 > **All bundled data is synthetic.** Customers, accounts, devices, IPs and payment tokens are randomly generated. Records carry `is_synthetic=true`, and the UI labels them. FinGuard never stores card numbers or CVVs: any field that looks like a real card number (13–19 digits passing the Luhn check) is rejected.
 
+## Live demo
+
+| | |
+|---|---|
+| App | https://finguard-mandeep.netlify.app |
+| API | https://finguard-api-9g5f.onrender.com (docs at `/docs`) |
+| Demo login | admin@finguard.local / Admin@12345 |
+
+Hosted on free tiers (Netlify + Render + Neon). The API sleeps when idle, so the first request after a break can take about a minute. All transactions in the demo are synthetic.
+
 ## Features
 
 | Area | What's included |
