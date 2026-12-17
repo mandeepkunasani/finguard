@@ -26,13 +26,19 @@ async def lifespan(app: FastAPI):
     if settings.seed_on_startup:
         from .services.seed import run_seed
 
-        db = SessionLocal()
-        try:
-            await asyncio.get_running_loop().run_in_executor(None, run_seed, db)
-        except Exception:
-            log.exception("seeding failed")
-        finally:
-            db.close()
+        def _seed():
+            db = SessionLocal()
+            try:
+                run_seed(db)
+            except Exception:
+                log.exception("seeding failed")
+            finally:
+                db.close()
+
+        # Run in the background so the port opens right away (fast cold starts on hosted demos).
+        seeding = asyncio.get_running_loop().run_in_executor(None, _seed)
+        if engine.dialect.name == "sqlite":
+            await seeding  # tests expect seeded data before the first request
     listener = asyncio.create_task(redis_listener())
     yield
     listener.cancel()

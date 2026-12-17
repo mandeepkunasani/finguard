@@ -62,8 +62,25 @@ def create_synthetic_dataset(db: Session, rows: int = 20000, fraud_ratio: float 
     return ds
 
 
+def restore_missing_artifacts(db: Session):
+    """Hosts with an ephemeral disk (e.g. Render free tier) lose model files on restart while the
+    registry rows stay in Postgres. Retrain on synthetic data and re-point any missing artifacts."""
+    missing = [mv for mv in db.scalars(select(ModelVersion)) if not Path(mv.artifact_path).exists()]
+    if not missing:
+        return
+    log.info("restoring %d missing model artifact(s)…", len(missing))
+    df = pd.DataFrame(TransactionGenerator(n_customers=300, fraud_ratio=0.02, seed=7).batch(
+        20000, datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=63), datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=3)))
+    by_algo = {a.algorithm: a.artifact_path for a in train_models(df)}
+    for mv in missing:
+        if mv.algorithm in by_algo:
+            mv.artifact_path = by_algo[mv.algorithm]
+    db.commit()
+
+
 def seed_models(db: Session):
     if db.scalar(select(func.count(ModelVersion.id))):
+        restore_missing_artifacts(db)
         return
     admin = db.scalar(select(User).where(User.role == "admin"))
     ds = create_synthetic_dataset(db, rows=20000, user_id=admin.id if admin else None)
